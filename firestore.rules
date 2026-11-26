@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // course content: read by a signed-in user only; written only by the summary skill (service account, which skips these rules)
+    match /courses/{document=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    // each user's progress, profile and devices: that user only
+    match /data/users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
