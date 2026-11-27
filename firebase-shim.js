@@ -110,10 +110,10 @@
     const Msg = await import(FB + "firebase-messaging.js");
     const token = await Msg.getToken(Msg.getMessaging(M.app), { vapidKey: CFG.vapidKey, serviceWorkerRegistration: reg });
     if (!token) throw { code: "push_no_token" };
-    // one doc per device; the summary skill reads these with its service account and sends to each
-    const id = token.slice(-40).replace(/[^A-Za-z0-9_-]/g, "_");
-    await M.F.setDoc(M.F.doc(M.fs, `data/users/${M.user.uid}/devices/${id}`),
-      { token, ua: navigator.userAgent.slice(0, 200), updatedAt: new Date().toISOString() });
+    // one doc per user (data/users/{uid}/devices), one field per device; the summary skill reads it with its service account
+    const id = "d_" + token.slice(-40).replace(/[^A-Za-z0-9_]/g, "_");
+    await M.F.setDoc(M.F.doc(M.fs, `data/users/${M.user.uid}/devices`),
+      { [id]: { token, ua: navigator.userAgent.slice(0, 200), updatedAt: new Date().toISOString() } }, { merge: true });
     return true;
   }
 
@@ -155,7 +155,7 @@
       const b = box.querySelector("button[type=submit]");
       b.disabled = true; err("");
       try { await M.A.signInWithEmailAndPassword(M.auth, email, pass); }
-      catch (x) { err(AUTH_ERR[x.code] || "הכניסה נכשלה. נסה שוב."); b.disabled = false; }
+      catch (x) { err(AUTH_ERR[x.code] || `הכניסה נכשלה. נסה שוב. (${x.code || "שגיאה לא ידועה"})`); b.disabled = false; }
     });
     $("lv-reset").addEventListener("click", async () => {
       const email = $("lv-email").value.trim();

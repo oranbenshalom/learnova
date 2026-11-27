@@ -1302,7 +1302,7 @@ async function profileAction(act,b){
     case"pIntSave":try{await saveProfile({interests:S.intDraft||[]});S.intDraft=null;toast("תחומי העניין נשמרו.");render()}catch(err){toast("השמירה נכשלה. "+errText(err))}break;
     case"pPush":{b.disabled=true;
       try{await WEB.push.enable();await saveProfile({prefs:{...(P().prefs||{}),notifyNew:true}});toast("ההתראות פעילות. כשיעלה סיכום חדש תקבל הודעה.");render()}
-      catch(err){b.disabled=false;toast(err&&err.code==="push_denied"?"ההתראות לא אושרו. אפשר לאשר אותן בהגדרות הטלפון.":"לא הצלחתי להפעיל התראות. נסה שוב.")}
+      catch(err){b.disabled=false;toast(err&&err.code==="push_denied"?"ההתראות לא אושרו. אפשר לאשר אותן בהגדרות הטלפון.":"לא הצלחתי להפעיל התראות. נסה שוב."+(err&&(err.code||err.name)?` (${err.code||err.name})`:""))}
       break}
     case"pReset":{b.disabled=true;try{await WEB.resetPassword();toast("נשלח אליך מייל עם קישור לשינוי הסיסמה.")}catch(_){toast("לא הצלחתי לשלוח את המייל. נסה שוב.")}b.disabled=false;break}
     case"pSignOut":WEB.signOut();break;
