@@ -81,11 +81,11 @@ button{font:inherit;cursor:pointer}
 .who{display:flex;align-items:center;gap:var(--s2);font-size:.9rem;color:var(--bar-muted);white-space:nowrap;padding:4px 4px 4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.08)}
 .who img{width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 2px rgba(125,211,252,.35)}
 .who{padding:0;margin-inline-start:auto;transition:background .15s,border-color .15s}
-.who a{display:flex;align-items:center;gap:var(--s2);padding:4px 4px 4px 12px;border-radius:999px;color:inherit;text-decoration:none}
+.who a{display:flex;align-items:center;gap:var(--s2);padding:6px 14px;border-radius:999px;color:inherit;text-decoration:none}
 .who a span{display:grid;line-height:1.15;text-align:start}
 .who a small{font-size:.72rem;color:var(--bar-muted);opacity:.8}
 .who a:hover,.who a[aria-current="page"]{background:rgba(125,211,252,.13);color:var(--bar-ink)}
-@media (max-width:640px){.topbar .wrap{gap:var(--s2) var(--s4)}.nav{order:3;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.who a span{display:none}.who{border:0}.who a{padding:3px}.stat{padding:10px}.stat b{font-size:1.05rem}}
+@media (max-width:640px){.topbar .wrap{gap:var(--s2) var(--s4)}.nav{order:3;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.who a{padding:4px 10px}.stat{padding:10px}.stat b{font-size:1.05rem}}
 
 /* pills & chips */
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:.8rem;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap}
@@ -602,7 +602,7 @@ function render(){
   nav.innerHTML=`<a href="#home" ${S.tab==="home"?'aria-current="page"':""}>${I("home",16)}לוח בקרה</a>`+S.courses.map(c=>`<a href="${link(c.id,"summaries")}" ${c.id===S.courseId&&S.tab!=="home"&&S.tab!=="profile"?'aria-current="page"':""}>${I("layers",16)}${esc(c.title)}</a>`).join("");
   document.body.classList.remove("exam-mode");
   const who=document.getElementById("who");
-  if(S.me&&S.uid)who.innerHTML=`<a href="#profile" title="הפרופיל שלי" aria-label="הפרופיל שלי: ${esc(displayName())}" ${S.tab==="profile"?'aria-current="page"':""}><span><small>הפרופיל שלי</small>${esc(displayName())}</span><img src="${esc(avatarSrc())}" alt=""></a>`;
+  if(S.me&&S.uid)who.innerHTML=`<a href="#profile" title="הפרופיל שלי" ${S.tab==="profile"?'aria-current="page"':""}><span>הפרופיל שלי</span></a>`;
   else if(S.status!=="loading")who.innerHTML=`<span class="pill bad">${I("user",14)}לא מחובר</span>`;
   const ch=document.getElementById("chead");const v=document.getElementById("view");
   if(S.status==="loading"){ch.innerHTML="";v.innerHTML=`<div class="skeleton" aria-label="טוען"><div style="height:160px;border-radius:24px"></div><div style="width:40%"></div><div style="height:180px;border-radius:16px"></div></div>`;return}
@@ -657,7 +657,7 @@ function viewHome(){
     <div class="hero">
       <div class="stack" style="gap:8px">
         <div class="slogan">${I("spark",14)}LEVEL UP YOUR LEARNING.</div>
-        <h1>${signed?`שלום${S.me?.name?", "+esc(S.me.name.split(" ")[0]):""}`:"כניסה לאזור האישי"}</h1>
+        <h1>${signed?`שלום${firstName()?", "+esc(firstName()):""}`:"כניסה לאזור האישי"}</h1>
         <p class="sub">סיכומים חכמים, בחנים בסגנון המבחן ומדידת התקדמות, לכל קורס בנפרד.</p>
       </div>
       <div>${signed?`<span class="pill ok"><span class="dot"></span>${window.LEARNOVA_WEB?"מחובר":`מחובר דרך חשבון <span class="en">Claude</span>`} · ההתקדמות נשמרת באופן פרטי</span>`:`<span class="pill bad"><span class="dot"></span>אין זהות מחוברת · ההתקדמות לא תישמר</span>`}</div>
@@ -1069,6 +1069,7 @@ const YEARS=["שנה א'","שנה ב'","שנה ג'","שנה ד'"];
 const SEMS=["סמסטר א'","סמסטר ב'","סמסטר קיץ"];
 const P=()=>S.profile||{};
 const safePhoto=v=>typeof v==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(v)?v:"";
+function firstName(){const p=P();return (p.firstName||"").trim()||(S.me?.name||"").trim().split(/\s+/)[0]||""}
 function displayName(){const p=P();return [p.firstName,p.lastName].filter(Boolean).join(" ")||S.me?.name||"סטודנט"}
 /* a plain silhouette when there is no photo (the web version's email sign-in brings none) */
 const AVATAR0="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#101B35"/><circle cx="20" cy="15" r="7" fill="#7DD3FC"/><path d="M6 38a14 14 0 0 1 28 0z" fill="#7DD3FC"/></svg>');
