@@ -187,6 +187,17 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .lecmeta{color:var(--muted);font-size:.88rem;font-weight:500}
 .reading h2{font-size:1.55rem}
 .sec{display:grid;gap:var(--s3);padding-top:var(--s5);border-top:1px solid var(--line)}
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin-top:var(--s5);padding-top:var(--s5);border-top:1px solid var(--line)}
+.pager-btn{position:relative;display:grid;gap:2px;align-content:center;min-height:64px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 16px;cursor:pointer;transition:background .15s,border-color .15s}
+.pager-btn.prev{text-align:start;padding-inline-start:44px}
+.pager-btn.next{grid-column:2;text-align:end;padding-inline-end:44px}
+.pager-btn b{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pager-btn:hover{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pager-btn.next{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.pager-ico{position:absolute;top:50%;translate:0 -50%;color:var(--accent)}
+.pager-btn.next .pager-ico{inset-inline-end:14px}
+.pager-btn.prev .pager-ico{inset-inline-start:14px;scale:-1 1}
+@media (max-width:640px){.pager{grid-template-columns:1fr}.pager-btn.next{grid-column:1;grid-row:1}}
 .sec .md{display:grid;gap:var(--s3)}
 .sec h3{font-size:1.4rem;line-height:1.35;color:var(--accent)}
 .md ul{margin:0;padding-inline-start:22px;display:grid;gap:6px}
@@ -703,8 +714,26 @@ function viewSummaries(){
       <button data-act="sumMode" data-id="topic" aria-pressed="${S.sumMode==="topic"}">לפי נושא</button></div>
       <span class="small muted"><span class="hl">סימון צהוב</span> = מונח שכדאי לבדוק</span></div>
     <div class="split"><aside class="side">${side}</aside>
-      <article class="reading">${S.sumMode==="lecture"?lectureReading(ls.find(l=>l.id===S.sumLecture)):topicReading(S.sumTopic)}</article></div>
+      <article class="reading">${S.sumMode==="lecture"?lectureReading(ls.find(l=>l.id===S.sumLecture)):topicReading(S.sumTopic)}${sumPager(ls)}</article></div>
   </div>`;
+}
+/* previous / next at the end of a summary, in the same order as the side list (topics without material are skipped) */
+function topicHasMaterial(tid){
+  return lectures().some(l=>(l.summary||[]).some(s=>s.topic===tid))
+    ||((tid==="t9"||tid==="t10")&&(course().lawMap||[]).length>0)
+    ||allQuestions().some(q=>q.bank==="past"&&q.topic===tid);
+}
+function sumPager(ls){
+  const byL=S.sumMode==="lecture";
+  const list=byL?ls.map(l=>({id:l.id,label:`הרצאה ${l.number}`,title:l.title}))
+    :topics().filter(t=>t.id===S.sumTopic||topicHasMaterial(t.id)).map(t=>({id:t.id,label:"נושא",title:t.title}));
+  const i=list.findIndex(x=>x.id===(byL?S.sumLecture:S.sumTopic));
+  if(i<0||list.length<2)return"";
+  const act=byL?"sumL":"sumT",prev=list[i-1],next=list[i+1];
+  const word={next:byL?"להרצאה הבאה":"לנושא הבא",prev:byL?"להרצאה הקודמת":"לנושא הקודם"};
+  const b=(x,dir)=>x?`<button type="button" class="pager-btn ${dir}" data-act="${act}" data-id="${esc(x.id)}" aria-label="${word[dir]}: ${esc(x.title)}">
+      <span class="small muted">${word[dir]}</span><b>${esc(x.title)}</b>${I("arrow",18,"pager-ico")}</button>`:"";
+  return`<nav class="pager" aria-label="מעבר בין ${byL?"הרצאות":"נושאים"}">${b(prev,"prev")}${b(next,"next")}</nav>`;
 }
 function flagsBox(flags){
   if(!flags||!flags.length)return"";
