@@ -1,5 +1,5 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; worker-src 'self'; frame-src https://learnova-b2a05.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex,nofollow,noarchive">
@@ -338,7 +338,21 @@ table.err td.bar{width:32%}
 .skeleton div{height:18px;border-radius:8px;background:linear-gradient(90deg,var(--surface-2),var(--line),var(--surface-2));background-size:200% 100%;animation:shimmer 1.4s infinite}
 @keyframes shimmer{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skeleton div{animation:none}}
-:root.lg-text body{font-size:18px}
+/* text size: the whole page scales from the root size; set per device with the א-/א+ buttons */
+html{font-size:var(--root-fs,100%);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-size:1rem}
+/* a steady page: no sideways movement */
+html,body{overflow-x:hidden;overscroll-behavior-x:none}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+.tsz{display:flex;align-items:center;gap:2px;margin-inline-start:auto;padding:2px;border:1px solid rgba(255,255,255,.1);border-radius:999px}
+.tsz button{display:grid;place-items:center;width:34px;height:30px;padding:0;border:0;border-radius:999px;background:none;color:var(--bar-ink);font:inherit;font-weight:700;line-height:1;cursor:pointer;transition:background .15s}
+.tsz button:hover{background:rgba(125,211,252,.13)}
+.tsz button:disabled{opacity:.35;cursor:default;background:none}
+.tsz .s{font-size:13px}.tsz .l{font-size:19px}
+.tsz+.who{margin-inline-start:0}
+/* the bars keep their size, so a large text setting does not break them */
+.topbar .brand{font-size:16px}.topbar .nav a{font-size:14.7px}.topbar .who{font-size:14.4px}.tabs a{font-size:15.2px}
+@media (max-width:640px){.topbar .wrap{column-gap:10px}.topbar .brand{font-size:14px;letter-spacing:.12em;gap:8px}.tsz button{width:30px;height:28px}.topbar .who{font-size:13.5px}}
 
 /* profile */
 .who a{display:flex;align-items:center;gap:var(--s2);color:inherit;text-decoration:none}
@@ -402,6 +416,10 @@ input[readonly]{background:var(--surface-2);color:var(--muted)}
     LEARNOVA
   </a>
   <nav class="nav" id="nav" aria-label="קורסים"></nav>
+  <div class="tsz" role="group" aria-label="גודל טקסט">
+    <button type="button" data-act="tsz" data-id="-1" aria-label="הקטנת הטקסט" title="הקטנת הטקסט"><span class="s">א</span></button>
+    <button type="button" data-act="tsz" data-id="1" aria-label="הגדלת הטקסט" title="הגדלת הטקסט"><span class="l">א</span></button>
+  </div>
   <div class="who" id="who"></div>
 </div></header>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1106,8 +1124,31 @@ function avatarSrc(){return safePhoto(P().photo)||S.me?.avatarUrl||AVATAR0}
 function applyPrefs(){
   const pr=P().prefs||{};const r=document.documentElement;
   if(pr.theme==="light"||pr.theme==="dark")r.dataset.theme=pr.theme;else delete r.dataset.theme;
-  r.classList.toggle("lg-text",pr.textSize==="large");
+  applyTextSize();
 }
+/* text size per device (saved in this browser only); without a saved choice, the old profile setting "large" still counts */
+const TEXT_SIZES=[87.5,100,112.5,125,140];
+function textSizeIndex(){
+  let v=null;try{v=localStorage.getItem("learnova-text-size")}catch(e){}
+  const n=v===null?NaN:parseInt(v,10);
+  if(n>=0&&n<TEXT_SIZES.length)return n;
+  return (P().prefs||{}).textSize==="large"?2:1;
+}
+function applyTextSize(){
+  const i=textSizeIndex();
+  document.documentElement.style.setProperty("--root-fs",TEXT_SIZES[i]+"%");
+  document.querySelectorAll(".tsz button").forEach(b=>{b.disabled=+b.dataset.id<0?i===0:i===TEXT_SIZES.length-1});
+}
+function stepTextSize(d){
+  const i=Math.max(0,Math.min(TEXT_SIZES.length-1,textSizeIndex()+d));
+  try{localStorage.setItem("learnova-text-size",String(i))}catch(e){}
+  applyTextSize();toast("גודל הטקסט: "+Math.round(TEXT_SIZES[i])+"%",1600);
+}
+applyTextSize();
+/* no pinch zoom or double-tap zoom: the page stays fixed (text size is changed with the buttons instead) */
+["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+document.documentElement.style.touchAction="manipulation";
 async function saveProfile(patch){
   if(!S.db||!S.uid)throw{code:"no_user"};
   const next={...P(),...patch,updatedAt:new Date().toISOString()};
@@ -1268,7 +1309,7 @@ function prefsCard(p){
       <label class="tgl"><span>תזכורות לתרגולים ומבחנים</span><input type="checkbox" data-bind="prefDraft.remind" ${d.remind?"checked":""}></label>
       <p class="small muted" style="margin-top:6px">ההעדפה נשמרת. LEARNOVA עוד לא שולחת התראות, והן יופעלו לפי ההגדרה הזו כשיתווספו.</p></div>
     <div class="formgrid"><label class="fld">ערכת צבעים<select data-bind="prefDraft.theme"><option value="system" ${d.theme==="system"?"selected":""}>לפי המכשיר</option><option value="light" ${d.theme==="light"?"selected":""}>בהירה</option><option value="dark" ${d.theme==="dark"?"selected":""}>כהה</option></select></label>
-      <label class="fld">גודל טקסט<select data-bind="prefDraft.textSize"><option value="normal" ${d.textSize!=="large"?"selected":""}>רגיל</option><option value="large" ${d.textSize==="large"?"selected":""}>גדול</option></select></label></div>
+      <p class="fld small muted" style="margin:0">גודל הטקסט משתנה בכפתורי א-/א+ בסרגל העליון, ונשמר בכל מכשיר בנפרד.</p></div>
     <div><button class="btn primary" data-act="pPrefSave">${I("check",16)}שמירת העדפות</button></div>
   </div></section>`;
 }
@@ -1381,6 +1422,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
   const act=b.dataset.act,id=b.dataset.id,key=b.dataset.key;
   if(/^p[A-Z]/.test(act)){profileAction(act,b);return}
+  if(act==="tsz"){stepTextSize(+id);return}
   if(act==="flagGo"){goToFlag(b);return}
   if(act==="markGo"){goToFlagRow(b);return}
   if(act==="skip"){e.preventDefault();document.getElementById("main").focus();return}
