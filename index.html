@@ -511,8 +511,11 @@ const topicTitle=id=>topics().find(t=>t.id===id)?.title||"נושא כללי";
 const lectures=()=>S.lectures.slice().sort((a,b)=>(a.number||0)-(b.number||0));
 function allQuestions(){
   const out=[];
+  /* past-exam questions cover the whole course: each one appears only after a lecture that taught it is uploaded (lecture.pastQuestions) */
+  const taught=new Set();
+  for(const l of lectures())for(const id of (l.pastQuestions||[]))taught.add(id);
   for(const l of lectures())for(const q of (l.questions||[]))out.push({...q,lectureId:l.id,bank:"lecture"});
-  for(const [bid,b] of Object.entries(S.banks))for(const q of (b.questions||[]))out.push({...q,lectureId:null,bank:bid});
+  for(const [bid,b] of Object.entries(S.banks))for(const q of (b.questions||[]))if(bid!=="past"||taught.has(q.id))out.push({...q,lectureId:null,bank:bid});
   return out.filter(validQ);
 }
 function validQ(q){return q&&typeof q.q==="string"&&Array.isArray(q.options)&&q.options.length>=2&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length}
@@ -628,7 +631,7 @@ function subscribeCourse(){
 /* ---------- render shell ---------- */
 function render(){
   const nav=document.getElementById("nav");
-  nav.innerHTML=`<a href="#home" ${S.tab==="home"?'aria-current="page"':""}>${I("home",16)}לוח בקרה</a>`+S.courses.map(c=>`<a href="${link(c.id,"summaries")}" ${c.id===S.courseId&&S.tab!=="home"&&S.tab!=="profile"?'aria-current="page"':""}>${I("layers",16)}${esc(c.title)}</a>`).join("");
+  nav.innerHTML=`<a href="#home" ${S.tab==="home"?'aria-current="page"':""}>${I("home",16)}דף הבית</a>`+S.courses.map(c=>`<a href="${link(c.id,"summaries")}" ${c.id===S.courseId&&S.tab!=="home"&&S.tab!=="profile"?'aria-current="page"':""}>${I("layers",16)}${esc(c.title)}</a>`).join("");
   document.body.classList.remove("exam-mode");
   const who=document.getElementById("who");
   if(S.me&&S.uid)who.innerHTML=`<a href="#profile" title="הפרופיל שלי" ${S.tab==="profile"?'aria-current="page"':""}><span>הפרופיל שלי</span></a>`;
@@ -642,7 +645,7 @@ function render(){
   if(S.tab==="home"||!course()){ch.innerHTML="";v.innerHTML=viewHome();bindHome();return}
   const c=course();
   ch.innerHTML=`<div class="chead"><div class="wrap">
-    <div class="crumb"><a href="#home">לוח בקרה</a><span aria-hidden="true">/</span><span>${esc(c.institution||"")}</span></div>
+    <div class="crumb"><a href="#home">דף הבית</a><span aria-hidden="true">/</span><span>${esc(c.institution||"")}</span></div>
     <h1>${esc(c.title)}</h1>
     <div class="metas">${c.lecturer?`<span class="pill">${I("user",14)}${esc(c.lecturer)}</span>`:""}<span class="pill">${I("book",14)}${lectures().length} הרצאות</span><span class="pill">${I("clip",14)}${allQuestions().length} שאלות</span></div>
     <nav class="tabs" aria-label="לשוניות הקורס">${TABS.filter(([id])=>id!=="materials"||S.canEdit).map(([id,t,sh,ic])=>`<a href="${link(c.id,id)}" ${id==="materials"?'class="tab-owner"':""} ${S.tab===id?'aria-current="page"':""}>${I(ic,18)}<span class="long">${t}</span><span class="short">${sh}</span></a>`).join("")}</nav>
@@ -839,7 +842,7 @@ function viewQuiz(){
   if(!run){
     const counts={};pool.forEach(q=>counts[q.topic]=(counts[q.topic]||0)+1);
     return`<div class="stack" style="max-width:720px">
-      <div class="row" style="align-items:flex-start"><span class="icobox">${I("zap",20)}</span><div><h2>בוחן קצר</h2><p class="muted">10 שאלות אקראיות מכל מאגר הקורס, עם משוב מיד אחרי כל תשובה. אפשר להתמקד בנושא אחד.</p></div></div>
+      <div class="row" style="align-items:flex-start"><span class="icobox">${I("zap",20)}</span><div><h2>בוחן קצר</h2><p class="muted">10 שאלות אקראיות מההרצאות שעלו עד עכשיו, עם משוב מיד אחרי כל תשובה. אפשר להתמקד בנושא אחד.</p></div></div>
       <div class="card stack">
         <label class="fld">נושא<select id="quizTopic">
           <option value="all">כל הנושאים (${pool.length})</option>
