@@ -453,7 +453,7 @@ input[readonly]{background:var(--surface-2);color:var(--muted)}
 <script>
 "use strict";
 /* ---------- state ---------- */
-const TABS=[["summaries","סיכומים","סיכומים","book"],["quiz","בחנים","בחנים","zap"],["lecture","מבחן לפי הרצאה","הרצאות","clip"],["mock","מבחן דמה","דמה","timer"],["progress","התקדמות","התקדמות","chart"],["materials","הוספת חומר","הוספה","upload"]];
+const TABS=[["summaries","סיכומים","סיכומים","book"],["quiz","בחנים","בחנים","zap"],["mock","מבחן דמה","דמה","timer"],["progress","התקדמות","התקדמות","chart"],["materials","הוספת חומר","הוספה","upload"]];
 const I=(n,s=18,cls="")=>`<svg class="ic ${cls}" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const NEXT=`${I("arrow",16)}`; /* arrow points left = forward in RTL */
 const LET=["א","ב","ג","ד","ה","ו"];
@@ -511,12 +511,26 @@ const topicTitle=id=>topics().find(t=>t.id===id)?.title||"נושא כללי";
 const lectures=()=>S.lectures.slice().sort((a,b)=>(a.number||0)-(b.number||0));
 function allQuestions(){
   const out=[];
-  /* past-exam questions cover the whole course: each one appears only after a lecture that taught it is uploaded (lecture.pastQuestions) */
-  const taught=new Set();
-  for(const l of lectures())for(const id of (l.pastQuestions||[]))taught.add(id);
+  /* lecture questions feed the quizzes; past-exam questions (bank "past") appear only in the mock exam */
   for(const l of lectures())for(const q of (l.questions||[]))out.push({...q,lectureId:l.id,bank:"lecture"});
-  for(const [bid,b] of Object.entries(S.banks))for(const q of (b.questions||[]))if(bid!=="past"||taught.has(q.id))out.push({...q,lectureId:null,bank:bid});
+  for(const [bid,b] of Object.entries(S.banks))for(const q of (b.questions||[]))out.push({...q,lectureId:null,bank:bid});
   return out.filter(validQ);
+}
+const quizQuestions=()=>allQuestions().filter(q=>q.bank==="lecture");
+/* 15 questions per quiz; questions seen least often (and longest ago) come first, so a repeat quiz on the same lecture brings new ones */
+const QUIZ_SIZE=15;
+function pickQuiz(pool,n=QUIZ_SIZE){
+  const seen={};
+  for(const a of courseAttempts())for(const x of (a.answers||[]))if(x.qid){const s=seen[x.qid]||(seen[x.qid]={n:0,t:""});s.n++;if((a.finishedAt||"")>s.t)s.t=a.finishedAt||""}
+  const ranked=shuffle(pool.slice()).sort((a,b)=>{const sa=seen[a.id]||{n:0,t:""},sb=seen[b.id]||{n:0,t:""};return sa.n-sb.n||(sa.t<sb.t?-1:sa.t>sb.t?1:0)});
+  return shuffle(ranked.slice(0,n));
+}
+function quizPool(sel){
+  const all=quizQuestions();
+  if(sel==="weak"){const w=new Set(weakTopics());return all.filter(q=>w.has(q.topic))}
+  if(sel.startsWith("L:"))return all.filter(q=>q.lectureId===sel.slice(2));
+  if(sel.startsWith("T:"))return all.filter(q=>q.topic===sel.slice(2));
+  return all;
 }
 function validQ(q){return q&&typeof q.q==="string"&&Array.isArray(q.options)&&q.options.length>=2&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length}
 const courseAttempts=()=>S.attempts.filter(a=>a.courseId===S.courseId);
@@ -578,6 +592,7 @@ function gaugeSVG(score,size="lg",empty=false){
 function parseHash(){
   const h=decodeURIComponent(location.hash.replace(/^#/,""));
   const m=h.match(/^c-([A-Za-z0-9]+)-([a-z]+)$/);
+  if(m&&m[2]==="lecture")return{courseId:m[1],tab:"quiz"};/* the old "lecture exam" tab is now part of the quizzes */
   if(m&&TABS.some(t=>t[0]===m[2]))return{courseId:m[1],tab:m[2]};
   if(h==="profile")return{courseId:null,tab:"profile"};
   return{courseId:null,tab:"home"};
@@ -650,7 +665,7 @@ function render(){
     <div class="metas">${c.lecturer?`<span class="pill">${I("user",14)}${esc(c.lecturer)}</span>`:""}<span class="pill">${I("book",14)}${lectures().length} הרצאות</span><span class="pill">${I("clip",14)}${allQuestions().length} שאלות</span></div>
     <nav class="tabs" aria-label="לשוניות הקורס">${TABS.filter(([id])=>id!=="materials"||S.canEdit).map(([id,t,sh,ic])=>`<a href="${link(c.id,id)}" ${id==="materials"?'class="tab-owner"':""} ${S.tab===id?'aria-current="page"':""}>${I(ic,18)}<span class="long">${t}</span><span class="short">${sh}</span></a>`).join("")}</nav>
   </div></div>`;
-  const views={summaries:viewSummaries,quiz:viewQuiz,lecture:viewLectureExam,mock:viewMock,progress:viewProgress,materials:viewMaterials};
+  const views={summaries:viewSummaries,quiz:viewQuiz,lecture:viewQuiz,mock:viewMock,progress:viewProgress,materials:viewMaterials};
   v.innerHTML=(views[S.tab]||viewSummaries)();
   const er=(S.tab==="lecture"||S.tab==="mock")?getRun(S.tab):null;
   document.body.classList.toggle("exam-mode",!!(er&&!er.submitted));
@@ -677,7 +692,7 @@ function viewHome(){
         <div class="stat"><b>${atts.length}</b><span>תרגולים</span></div>
         <div class="stat"><b>${pct(p.n-p.wrong,p.n)}%</b><span>תשובות נכונות</span></div>
         <div class="stat"><b>${last?esc(new Date(last).toLocaleDateString("he-IL",{day:"numeric",month:"short"})):"—"}</b><span>פעילות אחרונה</span></div>
-      </div>`:`<p class="start-hint">${hasQ?"מתחילים בקריאת הסיכומים. אחרי שעוברים עליהם, בוחן קצר של 10 שאלות ייתן ציון ראשון ויראה מה כדאי לחזק.":"מתחילים בקריאת הסיכומים. בחנים יתווספו לקורס בהמשך."}</p>`}
+      </div>`:`<p class="start-hint">${hasQ?"מתחילים בקריאת הסיכומים. אחרי שעוברים עליהם, בוחן של ${QUIZ_SIZE} שאלות על הרצאה ייתן ציון ראשון ויראה מה כדאי לחזק.":"מתחילים בקריאת הסיכומים. בחנים יתווספו לקורס בהמשך."}</p>`}
       <div class="quick">
         <a class="btn primary small" href="${link(c.id,"summaries")}">${I("book",16)}לסיכומים</a>
         ${hasQ?`<a class="btn small" href="${link(c.id,"quiz")}">${I("zap",16)}${p.n?"בוחן קצר":"בוחן ראשון"}</a>
@@ -769,7 +784,7 @@ function lectureReading(l){
   return`<div class="stack" style="gap:8px"><h2>${esc(l.title)}</h2><span class="lecmeta">הרצאה ${esc(l.number)} · ${(l.summary||[]).length} סעיפים</span>
     ${l.overview?`<p class="muted">${esc(l.overview)}</p>`:""}
     ${l.sourceNote?`<p class="small muted">${esc(l.sourceNote)}</p>`:""}
-    ${(l.questions||[]).length?`<div class="row" style="margin-top:6px"><a class="btn small" href="${link(S.courseId,"lecture")}" data-act="goLecture" data-id="${esc(l.id)}">${I("clip",16)}למבחן של ההרצאה (${l.questions.length} שאלות)</a></div>`:""}</div>
+    ${(l.questions||[]).length?`<div class="row" style="margin-top:6px"><a class="btn small" href="${link(S.courseId,"quiz")}" data-act="goLecture" data-id="${esc(l.id)}">${I("zap",16)}לבוחן על ההרצאה (${l.questions.length} שאלות בבנק)</a></div>`:""}</div>
     ${flagsBox(l.flags)}${secs}`;
 }
 function topicReading(tid){
@@ -838,16 +853,23 @@ async function saveAttempt(run,key){
 /* ---------- quiz ---------- */
 function viewQuiz(){
   const key="quiz";const run=getRun(key);
-  const pool=allQuestions();
+  const pool=quizQuestions();
   if(!run){
-    const counts={};pool.forEach(q=>counts[q.topic]=(counts[q.topic]||0)+1);
+    const ls=lectures();const byL={};pool.forEach(q=>byL[q.lectureId]=(byL[q.lectureId]||0)+1);
+    if(!pool.length)return`<div class="empty"><div class="icobox">${I("zap",26)}</div><h2>עדיין אין בחנים בקורס הזה</h2><p>בחנים נוצרים מתוך הסיכומים של כל הרצאה. בינתיים אפשר לקרוא את הסיכומים.</p><a class="btn primary" href="${link(S.courseId,"summaries")}">${I("book",16)}לסיכומים</a></div>`;
+    let sel=S.quizSel||"";
+    if(!sel||(sel.startsWith("L:")&&!byL[sel.slice(2)])){const cur=ls.find(l=>l.id===S.sumLecture&&byL[l.id]);sel=cur?"L:"+cur.id:(ls.find(l=>byL[l.id])?"L:"+ls.find(l=>byL[l.id]).id:"all")}
+    S.quizSel=sel;
+    const tsel=sel.startsWith("T:")?sel.slice(2):"";
+    const tried=id=>courseAttempts().filter(a=>a.mode==="quiz"&&a.lectureId===id).length;
     return`<div class="stack" style="max-width:720px">
-      <div class="row" style="align-items:flex-start"><span class="icobox">${I("zap",20)}</span><div><h2>בוחן קצר</h2><p class="muted">10 שאלות אקראיות מההרצאות שעלו עד עכשיו, עם משוב מיד אחרי כל תשובה. אפשר להתמקד בנושא אחד.</p></div></div>
+      <div class="row" style="align-items:flex-start"><span class="icobox">${I("zap",20)}</span><div><h2>בוחן לפי הרצאה</h2><p class="muted">${QUIZ_SIZE} שאלות מתוך בנק השאלות של ההרצאה, שנכתב מהסיכום שלה, עם משוב מיד אחרי כל תשובה. בבוחן חוזר על אותה הרצאה מופיעות קודם שאלות שעוד לא ראית.</p></div></div>
       <div class="card stack">
-        <label class="fld">נושא<select id="quizTopic">
-          <option value="all">כל הנושאים (${pool.length})</option>
-          ${topics().map(t=>`<option value="${esc(t.id)}" ${S.quizTopic===t.id?"selected":""} ${counts[t.id]?"":"disabled"}>${esc(t.title)} (${counts[t.id]||0})</option>`).join("")}
-          <option value="weak" ${S.quizTopic==="weak"?"selected":""} ${courseAttempts().length?"":"disabled"}>הנושאים החלשים שלי${courseAttempts().length?"":" (זמין אחרי תרגול ראשון)"}</option>
+        <label class="fld">על מה להיבחן<select id="quizSel">
+          ${ls.map(l=>`<option value="L:${esc(l.id)}" ${sel==="L:"+l.id?"selected":""} ${byL[l.id]?"":"disabled"}>הרצאה ${esc(l.number)}: ${esc(l.title)} (${byL[l.id]?byL[l.id]+" שאלות"+(tried(l.id)?` · ${tried(l.id)} בחנים`:""):"עוד אין שאלות"})</option>`).join("")}
+          <option value="all" ${sel==="all"?"selected":""}>כל ההרצאות (${pool.length} שאלות)</option>
+          ${tsel?`<option value="T:${esc(tsel)}" selected>נושא: ${esc(topicTitle(tsel))}</option>`:""}
+          <option value="weak" ${sel==="weak"?"selected":""} ${courseAttempts().length?"":"disabled"}>הנושאים החלשים שלי${courseAttempts().length?"":" (זמין אחרי תרגול ראשון)"}</option>
         </select></label>
         <div><button class="btn primary" data-act="startQuiz">${I("zap",16)}התחל בוחן</button></div>
       </div></div>`;
@@ -865,7 +887,7 @@ function viewQuiz(){
 }
 function weakTopics(){
   const p=computeProgress(courseAttempts(),topics());
-  const has=new Set(allQuestions().map(q=>q.topic));
+  const has=new Set(quizQuestions().map(q=>q.topic));
   const rated=topics().filter(t=>has.has(t.id)).map(t=>{const b=p.byTopic[t.id];return{id:t.id,r:b&&b.n?b.wrong/b.n:0.5}}).sort((a,b)=>b.r-a.r);
   return rated.slice(0,3).map(x=>x.id);
 }
@@ -900,7 +922,7 @@ function viewMock(){
   const past=allQuestions().filter(q=>q.bank==="past");
   if(!run){
     return`<div class="stack" style="max-width:760px"><div class="row" style="align-items:flex-start"><span class="icobox">${I("timer",20)}</span><div><h2>מבחן דמה</h2>
-      <p class="muted">${past.length} שאלות ממבחן העבר ועוד 8 שאלות מהמאגר, בסדר אקראי, עם שעון של ${c.examInfo?.durationMinutes||90} דקות. בסוף מקבלים ציון והסבר לכל שאלה.</p></div></div>
+      <p class="muted">${past.length?`${past.length} שאלות ממבחן העבר ועוד 8 שאלות מההרצאות`:"8 שאלות מההרצאות שעלו עד עכשיו"}, בסדר אקראי, עם שעון של ${c.examInfo?.durationMinutes||90} דקות. בסוף מקבלים ציון והסבר לכל שאלה.</p></div></div>
       ${c.examInfo?.tip?`<div class="notice"><b>טיפ מהמרצה:</b> ${esc(c.examInfo.tip)}</div>`:""}
       <div><button class="btn primary" data-act="startMock">${I("timer",16)}התחל מבחן דמה</button></div></div>`;
   }
@@ -1416,7 +1438,7 @@ function afterRender(){
   const ta=document.getElementById("g-text");
   if(ta){const upd=()=>{S.gen.text=ta.value;const c=document.getElementById("g-count");if(c&&!c.textContent.startsWith("נטען"))c.textContent=ta.value?`${ta.value.length.toLocaleString("he-IL")} תווים`:""};ta.addEventListener("input",upd);upd()}
   const gt=document.getElementById("g-title");if(gt)gt.addEventListener("input",()=>S.gen.title=gt.value);
-  const qt=document.getElementById("quizTopic");if(qt)qt.addEventListener("change",()=>S.quizTopic=qt.value);
+  const qt=document.getElementById("quizSel");if(qt)qt.addEventListener("change",()=>S.quizSel=qt.value);
 }
 document.addEventListener("keydown",e=>{
   if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("mark[data-act='markGo']")){e.preventDefault();goToFlagRow(e.target)}
@@ -1433,13 +1455,12 @@ document.addEventListener("click",e=>{
     case"sumMode":S.sumMode=id;render();break;
     case"sumL":S.sumLecture=id;render();window.scrollTo(0,0);break;
     case"sumT":S.sumTopic=id;render();window.scrollTo(0,0);break;
-    case"goLecture":e.preventDefault();startRun("lecture","lecture",(S.lectures.find(l=>l.id===id)?.questions||[]).filter(validQ).map(q=>({...q,lectureId:id,bank:"lecture"})),{lectureId:id});location.hash=link(S.courseId,"lecture");break;
+    case"goLecture":e.preventDefault();S.quizSel="L:"+id;delete S.runs[RK("quiz")];persistRuns();location.hash=link(S.courseId,"quiz");break;
     case"startLecture":{const l=S.lectures.find(x=>x.id===id);startRun("lecture","lecture",(l?.questions||[]).filter(validQ).map(q=>({...q,lectureId:id,bank:"lecture"})),{lectureId:id});break}
-    case"startQuiz":{let pool=allQuestions();const t=S.quizTopic;
-      if(t==="weak"){const w=new Set(weakTopics());pool=pool.filter(q=>w.has(q.topic))}else if(t!=="all")pool=pool.filter(q=>q.topic===t);
-      if(!pool.length){toast("אין שאלות לנושא הזה עדיין.");break}
-      startRun("quiz","quiz",shuffle(pool).slice(0,10));break}
-    case"drill":S.quizTopic=id;delete S.runs[RK("quiz")];persistRuns();if(S.tab==="quiz"){e.preventDefault();render();window.scrollTo(0,0)}break;
+    case"startQuiz":{const sel=S.quizSel||"all";const pool=quizPool(sel);
+      if(!pool.length){toast("אין עדיין שאלות לבחירה הזאת.");break}
+      startRun("quiz","quiz",pickQuiz(pool),sel.startsWith("L:")?{lectureId:sel.slice(2)}:{});break}
+    case"drill":S.quizSel="T:"+id;delete S.runs[RK("quiz")];persistRuns();if(S.tab==="quiz"){e.preventDefault();render();window.scrollTo(0,0)}break;
     case"startMock":{const all=allQuestions();const past=all.filter(q=>q.bank==="past");const rest=shuffle(all.filter(q=>q.bank!=="past")).slice(0,8);
       if(!past.length&&!rest.length){toast("אין עדיין שאלות בקורס הזה.");break}
       const mins=course().examInfo?.durationMinutes||90;
