@@ -662,7 +662,7 @@ function render(){
   ch.innerHTML=`<div class="chead"><div class="wrap">
     <div class="crumb"><a href="#home">דף הבית</a><span aria-hidden="true">/</span><span>${esc(c.institution||"")}</span></div>
     <h1>${esc(c.title)}</h1>
-    <div class="metas">${c.lecturer?`<span class="pill">${I("user",14)}${esc(c.lecturer)}</span>`:""}<span class="pill">${I("book",14)}${lectures().length} הרצאות</span><span class="pill">${I("clip",14)}${allQuestions().length} שאלות</span></div>
+    <div class="metas">${c.lecturer?`<span class="pill">${I("user",14)}${esc(c.lecturer)}</span>`:""}<span class="pill">${I("book",14)}${lectures().length} הרצאות</span></div>
     <nav class="tabs" aria-label="לשוניות הקורס">${TABS.filter(([id])=>id!=="materials"||S.canEdit).map(([id,t,sh,ic])=>`<a href="${link(c.id,id)}" ${id==="materials"?'class="tab-owner"':""} ${S.tab===id?'aria-current="page"':""}>${I(ic,18)}<span class="long">${t}</span><span class="short">${sh}</span></a>`).join("")}</nav>
   </div></div>`;
   const views={summaries:viewSummaries,quiz:viewQuiz,lecture:viewQuiz,mock:viewMock,progress:viewProgress,materials:viewMaterials};
@@ -784,7 +784,7 @@ function lectureReading(l){
   return`<div class="stack" style="gap:8px"><h2>${esc(l.title)}</h2><span class="lecmeta">הרצאה ${esc(l.number)} · ${(l.summary||[]).length} סעיפים</span>
     ${l.overview?`<p class="muted">${esc(l.overview)}</p>`:""}
     ${l.sourceNote?`<p class="small muted">${esc(l.sourceNote)}</p>`:""}
-    ${(l.questions||[]).length?`<div class="row" style="margin-top:6px"><a class="btn small" href="${link(S.courseId,"quiz")}" data-act="goLecture" data-id="${esc(l.id)}">${I("zap",16)}לבוחן על ההרצאה (${l.questions.length} שאלות בבנק)</a></div>`:""}</div>
+    ${(l.questions||[]).length?`<div class="row" style="margin-top:6px"><a class="btn small" href="${link(S.courseId,"quiz")}" data-act="goLecture" data-id="${esc(l.id)}">${I("zap",16)}לבוחן על ההרצאה</a></div>`:""}</div>
     ${flagsBox(l.flags)}${secs}`;
 }
 function topicReading(tid){
@@ -866,8 +866,8 @@ function viewQuiz(){
       <div class="row" style="align-items:flex-start"><span class="icobox">${I("zap",20)}</span><div><h2>בוחן לפי הרצאה</h2><p class="muted">${QUIZ_SIZE} שאלות מתוך בנק השאלות של ההרצאה, שנכתב מהסיכום שלה, עם משוב מיד אחרי כל תשובה. בבוחן חוזר על אותה הרצאה מופיעות קודם שאלות שעוד לא ראית.</p></div></div>
       <div class="card stack">
         <label class="fld">על מה להיבחן<select id="quizSel">
-          ${ls.map(l=>`<option value="L:${esc(l.id)}" ${sel==="L:"+l.id?"selected":""} ${byL[l.id]?"":"disabled"}>הרצאה ${esc(l.number)}: ${esc(l.title)} (${byL[l.id]?byL[l.id]+" שאלות"+(tried(l.id)?` · ${tried(l.id)} בחנים`:""):"עוד אין שאלות"})</option>`).join("")}
-          <option value="all" ${sel==="all"?"selected":""}>כל ההרצאות (${pool.length} שאלות)</option>
+          ${ls.map(l=>`<option value="L:${esc(l.id)}" ${sel==="L:"+l.id?"selected":""} ${byL[l.id]?"":"disabled"}>הרצאה ${esc(l.number)}: ${esc(l.title)} ${byL[l.id]?(tried(l.id)?` (${tried(l.id)} בחנים)`:""):" (עוד אין שאלות)"}</option>`).join("")}
+          <option value="all" ${sel==="all"?"selected":""}>כל ההרצאות</option>
           ${tsel?`<option value="T:${esc(tsel)}" selected>נושא: ${esc(topicTitle(tsel))}</option>`:""}
           <option value="weak" ${sel==="weak"?"selected":""} ${courseAttempts().length?"":"disabled"}>הנושאים החלשים שלי${courseAttempts().length?"":" (זמין אחרי תרגול ראשון)"}</option>
         </select></label>
@@ -911,7 +911,7 @@ function viewLectureExam(){
       const atts=courseAttempts().filter(a=>a.mode==="lecture"&&a.lectureId===l.id);
       const best=atts.length?Math.max(...atts.map(a=>pct(a.correct,a.total))):null;
       return`<div class="card lec"><h3>${esc(l.title)}</h3>
-      <div class="row" style="gap:8px"><span class="small muted">הרצאה ${esc(l.number)} · ${(l.questions||[]).length?`${l.questions.length} שאלות · ${atts.length?`${atts.length} ניסיונות`:"עוד לא נבחנת"}`:"עוד אין מבחן להרצאה הזאת"}</span>${atts.length?`<span class="pill acc">שיא: ${best}</span>`:""}</div>
+      <div class="row" style="gap:8px"><span class="small muted">הרצאה ${esc(l.number)} · ${(l.questions||[]).length?`${atts.length?`${atts.length} ניסיונות`:"עוד לא נבחנת"}`:"עוד אין מבחן להרצאה הזאת"}</span>${atts.length?`<span class="pill acc">שיא: ${best}</span>`:""}</div>
       ${(l.questions||[]).length?`<div><button class="btn primary small" data-act="startLecture" data-id="${esc(l.id)}">התחל מבחן${NEXT}</button></div>`:""}</div>`}).join("")}</div></div>`;
 }
 
