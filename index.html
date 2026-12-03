@@ -692,7 +692,7 @@ function viewHome(){
         <div class="stat"><b>${atts.length}</b><span>תרגולים</span></div>
         <div class="stat"><b>${pct(p.n-p.wrong,p.n)}%</b><span>תשובות נכונות</span></div>
         <div class="stat"><b>${last?esc(new Date(last).toLocaleDateString("he-IL",{day:"numeric",month:"short"})):"—"}</b><span>פעילות אחרונה</span></div>
-      </div>`:`<p class="start-hint">${hasQ?"מתחילים בקריאת הסיכומים. אחרי שעוברים עליהם, בוחן של ${QUIZ_SIZE} שאלות על הרצאה ייתן ציון ראשון ויראה מה כדאי לחזק.":"מתחילים בקריאת הסיכומים. בחנים יתווספו לקורס בהמשך."}</p>`}
+      </div>`:`<p class="start-hint">${hasQ?"התחילו בקריאת הסיכומים, ולאחר מכן היבחנו.":"מתחילים בקריאת הסיכומים. בחנים יתווספו לקורס בהמשך."}</p>`}
       <div class="quick">
         <a class="btn primary small" href="${link(c.id,"summaries")}">${I("book",16)}לסיכומים</a>
         ${hasQ?`<a class="btn small" href="${link(c.id,"quiz")}">${I("zap",16)}${p.n?"בוחן קצר":"בוחן ראשון"}</a>
